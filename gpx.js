@@ -583,20 +583,21 @@ export class GPX extends FeatureGroup {
         var wptIcons = options.markers.wptIcons;
         var wptTypeIcons = options.markers.wptTypeIcons;
         var ptMatchers = options.markers.pointMatchers || [];
-        var symIcon;
+        var symIcon = null; // Not the icon of the previous waypoint.
         if (wptIcons && symKey && wptIcons[symKey]) {
           symIcon = wptIcons[symKey];
         } else if (wptTypeIcons && typeKey && wptTypeIcons[typeKey]) {
           symIcon = wptTypeIcons[typeKey];
-        } else if (ptMatchers.length > 0) {
+        } else {
           for (var j = 0; j < ptMatchers.length; j++) {
             if (ptMatchers[j].regex.test(name)) {
               symIcon = ptMatchers[j].icon;
               break;
             }
           }
-        } else if (wptIcons && wptIcons['']) {
-          symIcon = wptIcons[''];
+          if (!symIcon && wptIcons && wptIcons['']) {
+            symIcon = wptIcons[''];
+          }
         }
 
         if (!symIcon) {
