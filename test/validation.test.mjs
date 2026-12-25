@@ -8,7 +8,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 const { GPX } = await import('../gpx.js');
-const { Marker } = await import('leaflet');
+const { Icon, Marker } = await import('leaflet');
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -351,4 +351,29 @@ test('direct data and segment parsing remain usable without a generation predica
   assert.ok(layer._parse_segment(doc.getElementsByTagName('trk')[0], layer.options, {}, {}, 'trkpt').length);
   assert.equal(layer.get_name(), null);
   assert.ok(layer.get_distance() > 100);
+});
+
+test('waypoints that no point matcher matches get the default icon', async () => {
+  const matched = new Icon({ iconUrl: 'coffee.png' });
+  const fallback = new Icon({ iconUrl: 'default.png' });
+  const input = '<gpx>' + ['Lake', 'Coffee', 'Museum'].map((name, i) =>
+    `<wpt lat="${i}" lon="0"><name>${name}</name></wpt>`).join('') + '</gpx>';
+  const pointMatchers = [{ regex: /Coffee/, icon: matched }];
+  const waypoints = options => {
+    const found = [];
+    const layer = new GPX(undefined, { markers: { pointMatchers, ...options } });
+    layer.on('addpoint', e => found.push([e.point.options.title, e.point.options.icon]));
+    layer._gpx = input;
+    layer.reload();
+    return found;
+  };
+
+  const all = waypoints({ wptIcons: { '': fallback } });
+  assert.deepEqual(all.map(([name]) => name), ['Lake', 'Coffee', 'Museum']);
+  assert.equal(all[0][1], fallback);
+  assert.equal(all[1][1], matched);
+  assert.equal(all[2][1], fallback);
+
+  // Without a default icon, only the matching waypoint is shown
+  assert.deepEqual(waypoints({ wptIcons: {} }).map(([name]) => name), ['Coffee']);
 });
