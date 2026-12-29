@@ -570,39 +570,41 @@ export class GPX extends FeatureGroup {
         var typeKey = typeEl.length > 0 ? typeEl[0].textContent : null;
 
         /*
-         * Add waypoint marker based on the waypoint symbol key.
+         * Resolve the waypoint's icon, in order:
          *
-         * First look for a configured icon for that symKey. If not found, look
-         * for a configured icon URL for that symKey and build an icon from it.
-         * If none of those match, look through the point matchers for a match
-         * on the waypoint's name.
+         * 1. A configured icon for the waypoint's <sym> in wptIcons.
+         * 2. A configured icon for the waypoint's <type> in wptTypeIcons.
+         * 3. The icon of the first point matcher whose regex matches the
+         *    waypoint's <name>.
+         * 4. The default icon in wptIcons[''], if one is configured.
          *
-         * Otherwise, fall back to the default icon if one was configured, or
-         * finally to the default icon URL, if one was configured.
+         * URL strings in the configuration were converted to icons by
+         * _prepare_markers(). A waypoint that matches none of these is skipped.
          */
         var wptIcons = options.markers.wptIcons;
         var wptTypeIcons = options.markers.wptTypeIcons;
         var ptMatchers = options.markers.pointMatchers || [];
-        var symIcon;
+        var symIcon = null;
         if (wptIcons && symKey && wptIcons[symKey]) {
           symIcon = wptIcons[symKey];
         } else if (wptTypeIcons && typeKey && wptTypeIcons[typeKey]) {
           symIcon = wptTypeIcons[typeKey];
-        } else if (ptMatchers.length > 0) {
+        } else {
           for (var j = 0; j < ptMatchers.length; j++) {
             if (ptMatchers[j].regex.test(name)) {
               symIcon = ptMatchers[j].icon;
               break;
             }
           }
-        } else if (wptIcons && wptIcons['']) {
+        }
+        if (!symIcon && wptIcons && wptIcons['']) {
           symIcon = wptIcons[''];
         }
 
         if (!symIcon) {
           console.log(
-            'No waypoint icon could be matched for symKey=%s,typeKey=%s,name=%s on waypoint %o',
-            symKey, typeKey, name, el[i]);
+            'No waypoint icon could be matched for symKey=%s,typeKey=%s,name=%s on waypoint %s',
+            symKey, typeKey, name, el[i].outerHTML);
           continue;
         }
 

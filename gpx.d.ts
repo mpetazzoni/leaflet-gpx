@@ -64,7 +64,7 @@ export interface GPXMarkers {
   endIcon?: GPXIcon | null;
   /**
    * Icons keyed by waypoint <sym>. Default: { '': DefaultIcon }.
-   * The empty key supplies a fallback only when no point matchers are configured.
+   * The empty key is the fallback when no symbol, type or point matcher matches.
    * Null entries do not block later type/name/fallback matches.
    */
   wptIcons?: GPXWaypointIcons;
