@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, afterEach } from 'node:test';
+import { test, afterEach, mock } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 
@@ -8,9 +8,9 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 const { GPX } = await import('../gpx.js');
-const { Marker } = await import('leaflet');
+const { Icon, Marker } = await import('leaflet');
 const originalFetch = globalThis.fetch;
-afterEach(() => { globalThis.fetch = originalFetch; });
+afterEach(() => { globalThis.fetch = originalFetch; mock.restoreAll(); });
 
 const points = '<trk><name>Example</name><trkseg><trkpt lat="45" lon="-122"><ele>10</ele></trkpt><trkpt lat="45.001" lon="-122"><ele>11</ele></trkpt></trkseg></trk>';
 const xml = '<gpx>' + points + '</gpx>';
@@ -31,6 +31,16 @@ async function terminal(result, type, message) {
   await delay(5);
   assert.equal(result.events.length, 1, 'exactly one terminal event');
   return event;
+}
+
+async function waypointIcons(input, markers) {
+  const result = observe(input, { async: true, markers });
+  const icons = new Map();
+  result.layer.on('addpoint', e => {
+    if (e.point_type === 'waypoint') icons.set(e.point.options.title, e.point.options.icon);
+  });
+  await terminal(result, 'loaded');
+  return icons;
 }
 
 for (const event of ['addline', 'addpoint']) {
@@ -351,4 +361,50 @@ test('direct data and segment parsing remain usable without a generation predica
   assert.ok(layer._parse_segment(doc.getElementsByTagName('trk')[0], layer.options, {}, {}, 'trkpt').length);
   assert.equal(layer.get_name(), null);
   assert.ok(layer.get_distance() > 100);
+});
+
+test('waypoint icons follow the documented precedence and fall back to the default icon', async () => {
+  const symIcon = new Icon({ iconUrl: 'park.png' });
+  const typeIcon = new Icon({ iconUrl: 'hotel.png' });
+  const matched = new Icon({ iconUrl: 'coffee.png' });
+  const fallback = new Icon({ iconUrl: 'default.png' });
+  const input = '<gpx>' + [
+    '<wpt lat="0" lon="0"><name>Lake</name></wpt>',
+    '<wpt lat="1" lon="0"><name>Coffee</name></wpt>',
+    '<wpt lat="2" lon="0"><name>Museum</name></wpt>',
+    '<wpt lat="3" lon="0"><name>Coffee Park</name><sym>Park</sym></wpt>',
+    '<wpt lat="4" lon="0"><name>Coffee Hotel</name><type>Hotel</type></wpt>',
+    '<wpt lat="5" lon="0"><name>Coffee Blocked</name><sym>Blocked</sym></wpt>',
+  ].join('') + '</gpx>';
+  const icons = await waypointIcons(input, {
+    pointMatchers: [{ regex: /Coffee/, icon: matched }],
+    wptIcons: { '': fallback, Park: symIcon, Blocked: null },
+    wptTypeIcons: { Hotel: typeIcon },
+  });
+  assert.deepEqual([...icons.keys()], ['Lake', 'Coffee', 'Museum', 'Coffee Park', 'Coffee Hotel', 'Coffee Blocked']);
+  assert.equal(icons.get('Lake'), fallback, 'unmatched waypoint gets the default icon');
+  assert.equal(icons.get('Coffee'), matched, 'point matcher icon');
+  assert.equal(icons.get('Museum'), fallback, 'does not reuse the previous waypoint icon');
+  assert.equal(icons.get('Coffee Park'), symIcon, 'symbol beats point matcher');
+  assert.equal(icons.get('Coffee Hotel'), typeIcon, 'type beats point matcher');
+  assert.equal(icons.get('Coffee Blocked'), matched, 'null symbol entry falls through to point matcher');
+});
+
+test('waypoints without a matching icon or default icon are skipped', async () => {
+  const matched = new Icon({ iconUrl: 'coffee.png' });
+  const input = '<gpx>' + [
+    '<wpt lat="0" lon="0"><name>Lake</name></wpt>',
+    '<wpt lat="1" lon="0"><name>Coffee</name></wpt>',
+    '<wpt lat="2" lon="0"><name>Museum</name></wpt>',
+  ].join('') + '</gpx>';
+  const log = mock.method(console, 'log', () => {});
+  const icons = await waypointIcons(input, {
+    pointMatchers: [{ regex: /Coffee/, icon: matched }],
+    wptIcons: {},
+  });
+  assert.deepEqual([...icons.keys()], ['Coffee']);
+  assert.equal(icons.get('Coffee'), matched);
+  assert.equal(log.mock.calls.length, 2);
+  assert.ok(log.mock.calls[0].arguments.at(-1).includes('<wpt lat="0" lon="0"><name>Lake</name></wpt>'));
+  assert.ok(log.mock.calls[1].arguments.at(-1).includes('<wpt lat="2" lon="0"><name>Museum</name></wpt>'));
 });

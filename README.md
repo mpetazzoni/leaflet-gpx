@@ -360,16 +360,17 @@ can be controlled via the value `waypoint` in `gpx_options`, e.g.
 The icon used in the marker representing each track waypoint is
 determined based on the waypoint's properties, in this order:
 
-* If the waypoint has a `<sym>` element with a matching non-null entry, the `markers.wptIcons[sym]`
+* If the waypoint has a non-empty `<sym>` element with a matching non-null entry, the `markers.wptIcons[sym]`
   icon is used;
-* If the waypoint has a `<type>` element with a matching non-null entry, the `markers.wptTypeIcons[type]`
+* If the waypoint has a non-empty `<type>` element with a matching non-null entry, the `markers.wptTypeIcons[type]`
   icon is used;
 * Point matchers are evaluated in order, if one matches the waypoint's
   `<name>` element, its icon is used (see [Named points](#named-points));
-* Only when no point matchers are configured, the default `''` (empty string)
-  icon entry in `wptIcons` is used as a fallback.
+* Otherwise, the default `''` (empty string) icon entry in `wptIcons` is
+  used as a fallback, whether or not point matchers are configured.
 
-Note: an unmatched waypoint can reuse the previous waypoint's icon.
+If no icon matches and no default `''` icon is configured, no marker is
+created for the waypoint.
 
 ```javascript
 import { DefaultIcon } from 'leaflet';
@@ -401,8 +402,9 @@ to an icon image).
 
 Each named point in the GPX track is evaluated against those rules and
 a marker is created with the point's name as label from the first
-matching rule. This also applies to named waypoints, but keep in mind
-that waypoint icons rules take precedence over point matchers.
+matching rule. This also applies to waypoints: a waypoint's `<sym>` and
+`<type>` icons take precedence over point matchers, and a matching point
+matcher takes precedence over the default waypoint icon.
 
 ```javascript
 import { DefaultIcon } from 'leaflet';
