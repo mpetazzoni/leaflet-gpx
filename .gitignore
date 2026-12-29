@@ -1,4 +1,6 @@
 .idea/
 *~
 *.swp
+.DS_Store
+*.tgz
 node_modules/

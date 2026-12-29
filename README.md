@@ -32,7 +32,7 @@ information.
 ## Compatibility
 
 `leaflet-gpx` 3.x is an ES module for Leaflet 2.x, available under npm's
-`beta` tag. The examples below use Leaflet 2.0.0-beta.4.
+`beta` tag. The examples below use Leaflet 2.0.0-beta.6.
 
 For Leaflet 1.x, use `leaflet-gpx@2.2.0` or the
 [2.x maintenance branch](https://github.com/mpetazzoni/leaflet-gpx/tree/leaflet-gpx-2.x).
@@ -46,7 +46,7 @@ Import `GPX`, create your map, and add the track:
 ```html
 <html>
   <head>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-beta.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@2.0.0-beta.6/dist/leaflet.css" />
     <style>
       #map { height: 500px; }
     </style>
@@ -58,7 +58,7 @@ Import `GPX`, create your map, and add the track:
     <script type="importmap">
       {
         "imports": {
-          "leaflet": "https://unpkg.com/leaflet@2.0.0-beta.4/dist/leaflet.js",
+          "leaflet": "https://unpkg.com/leaflet@2.0.0-beta.6/dist/leaflet.js",
           "leaflet-gpx": "https://unpkg.com/leaflet-gpx@3.0.0-beta.3/gpx.js"
         }
       }
@@ -173,7 +173,7 @@ new GPX('track.gpx', options).on('loaded', e => {
 }).addTo(map);
 ```
 
-Use `NodeNext` or `Bundler` module resolution. Leaflet beta.4's types do
+Use `NodeNext` or `Bundler` module resolution. Leaflet beta.6's types do
 not yet support `exactOptionalPropertyTypes`.
 
 ## Functions
