@@ -124,6 +124,35 @@ test('valid string plus undefined top-level options uses ordinary defaults', { t
   assert.equal(leaves(result.layer).length, 7);
 });
 
+test('default marker lookup tables are copied for each instance', () => {
+  const first = new GPX();
+  const second = new GPX();
+  first.options.markers.wptIcons.Mutated = null;
+  first.options.markers.wptTypeIcons.Mutated = null;
+  first.options.markers.pointMatchers.push({ regex: /x/, icon: null });
+  assert.equal('Mutated' in second.options.markers.wptIcons, false);
+  assert.equal('Mutated' in second.options.markers.wptTypeIcons, false);
+  assert.equal(second.options.markers.pointMatchers.length, 0);
+});
+
+test('reusing one options object keeps default tables separate', () => {
+  const options = { async: true };
+  const first = new GPX(undefined, options);
+  const second = new GPX(undefined, options);
+  first.options.markers.wptIcons.Mutated = null;
+  first.options.markers.wptTypeIcons.Mutated = null;
+  first.options.gpx_options.parseElements.push('route');
+  assert.equal('Mutated' in second.options.markers.wptIcons, false);
+  assert.equal('Mutated' in second.options.markers.wptTypeIcons, false);
+  assert.deepEqual(second.options.gpx_options.parseElements, ['track', 'route', 'waypoint']);
+});
+
+test('explicit undefined endpoint icons retain defaults', { timeout: 2000 }, async () => {
+  const result = observe(xml, { async: true, markers: { startIcon: undefined, endIcon: undefined } });
+  assert.equal((await result.done).type, 'loaded');
+  assert.equal(leaves(result.layer).length, 7);
+});
+
 test('minimal endpoint-only renderer remains usable without a popup anchor', { timeout: 2000 }, async () => {
   const icon = { options: {}, createIcon: () => document.createElement('div') };
   const result = observe(xml, { async: true, markers: { startIcon: icon, endIcon: icon }, gpx_options: { parseElements: ['track'] } });
