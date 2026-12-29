@@ -13,7 +13,7 @@ const root = process.cwd();
 assert.ok(process.env.LEAFLET_DIST, 'Set LEAFLET_DIST to a pinned local Leaflet dist directory');
 const dist = path.resolve(process.env.LEAFLET_DIST);
 const version = JSON.parse(fs.readFileSync(path.join(dist, '../package.json'))).version;
-assert.ok(['1.9.4', '2.0.0-beta.4'].includes(version), 'Use a tested, pinned Leaflet version');
+assert.ok(['1.9.4', '2.0.0-beta.6'].includes(version), 'Use a tested, pinned Leaflet version');
 const classic = version === '1.9.4';
 const docs = fs.existsSync(path.join(root, 'README.md'));
 const fixture = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:t="urn:test"><trk><name>Hover fixture</name><trkseg>
