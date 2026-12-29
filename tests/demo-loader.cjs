@@ -8,9 +8,9 @@ const path = require('node:path');
 const http = require('node:http');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const root = process.cwd();
-assert.ok(process.env.LEAFLET_DIST, 'Set LEAFLET_DIST to Leaflet 2.0.0-beta.4 dist');
+assert.ok(process.env.LEAFLET_DIST, 'Set LEAFLET_DIST to Leaflet 2.0.0-beta.6 dist');
 const dist = path.resolve(process.env.LEAFLET_DIST);
-assert.equal(JSON.parse(fs.readFileSync(path.join(dist, '../package.json'))).version, '2.0.0-beta.4');
+assert.equal(JSON.parse(fs.readFileSync(path.join(dist, '../package.json'))).version, '2.0.0-beta.6');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.gpx': 'application/xml' };
 const capture = `
 const originalFire = GPX.prototype.fire;
@@ -55,7 +55,7 @@ const sparse = wrap('<rte><rtept lat="38" lon="-122"/><rtept lat="38.001" lon="-
     page.on('request', request => {
       if (request.url().includes('sentinel.invalid')) unexpected.push(request.url());
     });
-    await page.route('https://unpkg.com/leaflet@2.0.0-beta.4/dist/**', route => {
+    await page.route('https://unpkg.com/leaflet@2.0.0-beta.6/dist/**', route => {
       const file = path.join(dist, new URL(route.request().url()).pathname.split('/dist/')[1]);
       return route.fulfill({ path: file, contentType: mime[path.extname(file)] });
     });
@@ -158,6 +158,9 @@ const sparse = wrap('<rte><rtept lat="38" lon="-122"/><rtept lat="38.001" lon="-
       const { gpx, lines, map } = window.__loaderTest.records[index];
       return !gpx._map && gpx.getLayers().length === 0 && lines.every(line => !map.hasLayer(line) && !line.listens('pointermove') && !line.listens('pointerout'));
     }, old), 'Old layers and hover listeners removed');
+    await page.evaluate(() => document.querySelector('.leaflet-control-layers')
+      .dispatchEvent(new PointerEvent('pointerenter')));
+    await page.waitForFunction(() => document.querySelector('.leaflet-control-layers-expanded'));
     assert.equal(await page.locator('.leaflet-control-layers-overlays label').count(), 1, 'Only current overlay in control');
     assert.equal(await page.locator('h3 a').getAttribute('href'), 'https://fixture.invalid/rich');
     assert.ok((await hover()).includes('Heart rate: 140 bpm'));
@@ -227,6 +230,9 @@ const sparse = wrap('<rte><rtept lat="38" lon="-122"/><rtept lat="38.001" lon="-
     for (const [name, contents] of [['invalid.gpx', 'not XML'], ['broken.gpx', '<gpx>'], ['wrong.gpx', '<html/>'], ['empty.gpx', wrap('')], ['bad-coordinates.gpx', wrap('<wpt lat="999" lon="0"/>')]]) {
       await file(name, contents);
       await error(name === 'empty.gpx' ? 'No parseable layers' : name === 'bad-coordinates.gpx' ? 'coordinate' : 'Invalid GPX XML');
+      await page.evaluate(() => document.querySelector('.leaflet-control-layers')
+        .dispatchEvent(new PointerEvent('pointerenter')));
+      await page.waitForFunction(() => document.querySelector('.leaflet-control-layers-expanded'));
       assert.equal(await page.locator('.leaflet-control-layers-overlays label').count(), 0);
     }
     await file('unreadable.gpx', rich('Unreadable'));

@@ -80,22 +80,45 @@ const _DEFAULT_GPX_OPTS = {
   joinTrackSegments: true
 };
 
+// Copies of default containers handed out to instances. When one options
+// object is reused for several GPX layers, these copies come back as if the
+// caller had supplied them; track them so they are copied again per layer.
+const _DEFAULT_COPIES = new WeakSet();
+
+function _copy_default(value) {
+  const copy = Array.isArray(value) ? value.slice() : Object.assign({}, value);
+  _DEFAULT_COPIES.add(copy);
+  return copy;
+}
+
 export class GPX extends FeatureGroup {
   constructor(gpx, options) {
     super();
     options = options || {};
     options.max_point_interval = options.max_point_interval || _MAX_POINT_INTERVAL_MS;
-    options.markers = Object.assign({}, _DEFAULT_MARKERS, options.markers || {});
+    var userMarkers = options.markers || {};
+    options.markers = Object.assign({}, _DEFAULT_MARKERS, userMarkers);
     // Optional TypeScript fields may be explicitly undefined. Treat container
     // fields that way just like omitted fields, without changing null icons.
-    for (const key of ['wptIcons', 'wptTypeIcons', 'pointMatchers']) {
+    // Copy defaults so one instance's options cannot affect another's.
+    for (const key of ['wptIcons', 'wptTypeIcons']) {
+      const value = userMarkers[key];
+      if (value === undefined || _DEFAULT_COPIES.has(value)) {
+        options.markers[key] = _copy_default(_DEFAULT_MARKERS[key]);
+      }
+    }
+    if (userMarkers.pointMatchers === undefined || _DEFAULT_COPIES.has(userMarkers.pointMatchers)) {
+      options.markers.pointMatchers = _copy_default(_DEFAULT_MARKERS.pointMatchers);
+    }
+    for (const key of ['startIcon', 'endIcon']) {
       if (options.markers[key] === undefined) options.markers[key] = _DEFAULT_MARKERS[key];
     }
     options.marker_options = Object.assign({}, _DEFAULT_MARKER_OPTS, options.marker_options || {});
     options.polyline_options = options.polyline_options || [];
-    options.gpx_options = Object.assign({}, _DEFAULT_GPX_OPTS, options.gpx_options || {});
-    if (options.gpx_options.parseElements === undefined) {
-      options.gpx_options.parseElements = _DEFAULT_GPX_OPTS.parseElements;
+    var userGpxOptions = options.gpx_options || {};
+    options.gpx_options = Object.assign({}, _DEFAULT_GPX_OPTS, userGpxOptions);
+    if (userGpxOptions.parseElements === undefined || _DEFAULT_COPIES.has(userGpxOptions.parseElements)) {
+      options.gpx_options.parseElements = _copy_default(_DEFAULT_GPX_OPTS.parseElements);
     }
 
     Util.setOptions(this, options);
@@ -112,6 +135,9 @@ export class GPX extends FeatureGroup {
 
   get_duration_string(duration, hidems) {
     var s = '';
+    var negative = duration < 0;
+    if (negative) duration = -duration;
+    duration = Math.round(duration);
 
     if (duration >= _DAY_IN_MILLIS) {
       s += Math.floor(duration / _DAY_IN_MILLIS) + 'd ';
@@ -133,15 +159,15 @@ export class GPX extends FeatureGroup {
     if (secs < 10) s += '0';
     s += secs;
 
-    if (!hidems && duration > 0) s += '.' + Math.round(Math.floor(duration)*1000)/1000;
+    if (!hidems && duration > 0) s += '.' + String(duration).padStart(3, '0');
     else s += '"';
 
-    return s;
+    return (negative ? '-' : '') + s;
   }
 
   get_duration_string_iso(duration, hidems) {
     var s = this.get_duration_string(duration, hidems);
-    return s.replace("'",':').replace('"','');
+    return s.replace(/'/g, ':').replace(/"/g, '');
   }
 
   _toFixed_helper(v, unit = 0) {
@@ -546,6 +572,7 @@ export class GPX extends FeatureGroup {
     }
 
     if (!current()) return;
+    if (this._info.elevation.min === Infinity) this._info.elevation.min = null;
     this._info.hr.avg = Math.round(this._info.hr._total / this._info.hr._points.length);
     this._info.cad.avg = Math.round(this._info.cad._total / this._info.cad._points.length);
     this._info.atemp.avg = Math.round(this._info.atemp._total / this._info.atemp._points.length);
@@ -570,39 +597,41 @@ export class GPX extends FeatureGroup {
         var typeKey = typeEl.length > 0 ? typeEl[0].textContent : null;
 
         /*
-         * Add waypoint marker based on the waypoint symbol key.
+         * Resolve the waypoint's icon, in order:
          *
-         * First look for a configured icon for that symKey. If not found, look
-         * for a configured icon URL for that symKey and build an icon from it.
-         * If none of those match, look through the point matchers for a match
-         * on the waypoint's name.
+         * 1. A configured icon for the waypoint's <sym> in wptIcons.
+         * 2. A configured icon for the waypoint's <type> in wptTypeIcons.
+         * 3. The icon of the first point matcher whose regex matches the
+         *    waypoint's <name>.
+         * 4. The default icon in wptIcons[''], if one is configured.
          *
-         * Otherwise, fall back to the default icon if one was configured, or
-         * finally to the default icon URL, if one was configured.
+         * URL strings in the configuration were converted to icons by
+         * _prepare_markers(). A waypoint that matches none of these is skipped.
          */
         var wptIcons = options.markers.wptIcons;
         var wptTypeIcons = options.markers.wptTypeIcons;
         var ptMatchers = options.markers.pointMatchers || [];
-        var symIcon;
+        var symIcon = null;
         if (wptIcons && symKey && wptIcons[symKey]) {
           symIcon = wptIcons[symKey];
         } else if (wptTypeIcons && typeKey && wptTypeIcons[typeKey]) {
           symIcon = wptTypeIcons[typeKey];
-        } else if (ptMatchers.length > 0) {
+        } else {
           for (var j = 0; j < ptMatchers.length; j++) {
             if (ptMatchers[j].regex.test(name)) {
               symIcon = ptMatchers[j].icon;
               break;
             }
           }
-        } else if (wptIcons && wptIcons['']) {
+        }
+        if (!symIcon && wptIcons && wptIcons['']) {
           symIcon = wptIcons[''];
         }
 
         if (!symIcon) {
           console.log(
-            'No waypoint icon could be matched for symKey=%s,typeKey=%s,name=%s on waypoint %o',
-            symKey, typeKey, name, el[i]);
+            'No waypoint icon could be matched for symKey=%s,typeKey=%s,name=%s on waypoint %s',
+            symKey, typeKey, name, el[i].outerHTML);
           continue;
         }
 
@@ -647,6 +676,7 @@ export class GPX extends FeatureGroup {
     var markers = [];
     var layers = [];
     var last = null;
+    var last_ele = null;
 
     for (var i = 0; i < el.length; i++) {
       if (!current()) return [];
@@ -663,13 +693,13 @@ export class GPX extends FeatureGroup {
 
       _ = el[i].getElementsByTagName('ele');
       if (_.length > 0) {
-        ll.meta.ele = parseFloat(_[0].textContent);
+        var parsed_ele = parseFloat(_[0].textContent);
+        ll.meta.ele = Number.isFinite(parsed_ele) ? parsed_ele : null;
       } else {
         // If the point doesn't have an <ele> tag, assume it has the same
-        // elevation as the point before it (if it had one).
-        ll.meta.ele = last != null ? last.meta.ele : null;
+        // elevation as the point before it (if it had a finite one).
+        ll.meta.ele = last != null && Number.isFinite(last.meta.ele) ? last.meta.ele : null;
       }
-      var ele_diff = last != null ? ll.meta.ele - last.meta.ele : 0;
       var dist_3d = last != null ? this._dist3d(last, ll) : 0;
 
       _ = el[i].getElementsByTagName('speed');
@@ -716,11 +746,22 @@ export class GPX extends FeatureGroup {
         this._info.atemp._total += ll.meta.atemp;
       }
 
-      if (ll.meta.ele > this._info.elevation.max) {
-        this._info.elevation.max = ll.meta.ele;
-      }
-      if (ll.meta.ele < this._info.elevation.min) {
-        this._info.elevation.min = ll.meta.ele;
+      if (Number.isFinite(ll.meta.ele)) {
+        if (ll.meta.ele > this._info.elevation.max) {
+          this._info.elevation.max = ll.meta.ele;
+        }
+        if (ll.meta.ele < this._info.elevation.min) {
+          this._info.elevation.min = ll.meta.ele;
+        }
+        if (last_ele !== null) {
+          var ele_diff = ll.meta.ele - last_ele;
+          if (ele_diff > 0) {
+            this._info.elevation.gain += ele_diff;
+          } else {
+            this._info.elevation.loss += Math.abs(ele_diff);
+          }
+        }
+        last_ele = ll.meta.ele;
       }
       this._info.elevation._points.push([this._info.length, ll.meta.ele]);
 
@@ -736,12 +777,6 @@ export class GPX extends FeatureGroup {
       this._info.duration.total += time_diff;
       if (time_diff < options.max_point_interval) {
         this._info.duration.moving += time_diff;
-      }
-
-      if (ele_diff > 0) {
-        this._info.elevation.gain += ele_diff;
-      } else {
-        this._info.elevation.loss += Math.abs(ele_diff);
       }
 
       last = ll;
@@ -867,7 +902,7 @@ export class GPX extends FeatureGroup {
 
   _dist3d(a, b) {
     var planar = this._dist2d(a, b);
-    var height = Math.abs(b.meta.ele - a.meta.ele);
+    var height = Number.isFinite(a.meta.ele) && Number.isFinite(b.meta.ele) ? Math.abs(b.meta.ele - a.meta.ele) : 0;
     return Math.sqrt(Math.pow(planar, 2) + Math.pow(height, 2));
   }
 
