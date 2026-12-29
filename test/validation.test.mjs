@@ -8,7 +8,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 const { GPX } = await import('../gpx.js');
-const { Icon, Marker } = await import('leaflet');
+const { Icon, LatLng, Marker } = await import('leaflet');
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; mock.restoreAll(); });
 
@@ -407,4 +407,60 @@ test('waypoints without a matching icon or default icon are skipped', async () =
   assert.equal(log.mock.calls.length, 2);
   assert.ok(log.mock.calls[0].arguments.at(-1).includes('<wpt lat="0" lon="0"><name>Lake</name></wpt>'));
   assert.ok(log.mock.calls[1].arguments.at(-1).includes('<wpt lat="2" lon="0"><name>Museum</name></wpt>'));
+});
+
+test('elevation statistics use the first non-null elevation as their base', async () => {
+  const input = '<gpx><trk><trkseg>' +
+    '<trkpt lat="45" lon="0"/>' +
+    '<trkpt lat="45.001" lon="0"><ele>100</ele></trkpt>' +
+    '<trkpt lat="45.0015" lon="0"/>' +
+    '<trkpt lat="45.002" lon="0"><ele>120</ele></trkpt>' +
+    '</trkseg></trk></gpx>';
+  const result = observe(input);
+  await terminal(result, 'loaded');
+  const layer = result.layer;
+  assert.equal(layer.get_elevation_min(), 100);
+  assert.equal(layer.get_elevation_max(), 120);
+  assert.equal(layer.get_elevation_gain(), 20);
+  assert.equal(layer.get_elevation_loss(), 0);
+  assert.deepEqual(layer.get_elevation_data().map(point => point[1]), [null, 100, 100, 120]);
+  const coords = [[45, 0], [45.001, 0], [45.0015, 0], [45.002, 0]].map(([lat, lon]) => new LatLng(lat, lon));
+  const expected = layer._dist2d(coords[0], coords[1]) + layer._dist2d(coords[1], coords[2]) +
+    Math.sqrt(Math.pow(layer._dist2d(coords[2], coords[3]), 2) + Math.pow(20, 2));
+  assert.ok(Math.abs(layer.get_distance() - expected) < 1e-9, 'missing elevation adds no height difference');
+});
+
+test('malformed elevations are treated as missing and ignored by statistics', async () => {
+  const input = '<gpx><trk><trkseg>' +
+    '<trkpt lat="45" lon="0"><ele>10</ele></trkpt>' +
+    '<trkpt lat="45.001" lon="0"><ele>not-a-number</ele></trkpt>' +
+    '<trkpt lat="45.002" lon="0"/>' +
+    '<trkpt lat="45.003" lon="0"><ele>20</ele></trkpt>' +
+    '</trkseg></trk></gpx>';
+  const result = observe(input);
+  await terminal(result, 'loaded');
+  const layer = result.layer;
+  assert.equal(layer.get_elevation_min(), 10);
+  assert.equal(layer.get_elevation_max(), 20);
+  assert.equal(layer.get_elevation_gain(), 10);
+  assert.equal(layer.get_elevation_loss(), 0);
+  assert.deepEqual(layer.get_elevation_data().map(point => point[1]), [10, null, null, 20]);
+  assert.ok(Number.isFinite(layer.get_distance()));
+});
+
+test('tracks without usable elevation report a null minimum and no gain or loss', async () => {
+  for (const points of [
+    '<trkpt lat="45" lon="0"/><trkpt lat="45.001" lon="0"/>',
+    '<trkpt lat="45" lon="0"><ele>bad</ele></trkpt><trkpt lat="45.001" lon="0"><ele>NaN</ele></trkpt>',
+  ]) {
+    const result = observe('<gpx><trk><trkseg>' + points + '</trkseg></trk></gpx>');
+    await terminal(result, 'loaded');
+    const layer = result.layer;
+    assert.equal(layer.get_elevation_min(), null);
+    assert.equal(layer.get_elevation_min_imp(), 0);
+    assert.equal(layer.get_elevation_max(), 0);
+    assert.equal(layer.get_elevation_gain(), 0);
+    assert.equal(layer.get_elevation_loss(), 0);
+    assert.ok(Number.isFinite(layer.get_distance()));
+  }
 });

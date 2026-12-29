@@ -183,6 +183,9 @@ so in the 'loaded' event handler, calling one of the following methods on the
 `GPX` object `e.target`:
 
 * `get_name()`: returns the name of the GPX track
+* `get_desc()`: returns the description of the GPX track (if present)
+* `get_author()`: returns the author of the GPX track (if present)
+* `get_copyright()`: returns the copyright of the GPX track (if present)
 * `get_distance()`: returns the total track distance, in meters
 * `get_start_time()`: returns a Javascript `Date` object representing the
   starting time
@@ -193,14 +196,24 @@ so in the 'loaded' event handler, calling one of the following methods on the
 * `get_moving_pace()`: returns the average moving pace in milliseconds per km
 * `get_moving_speed()`: returns the average moving speed in km per hour
 * `get_total_speed()`: returns the average total speed in km per hour
-* `get_elevation_min()`: returns the lowest elevation, in meters
+* `get_elevation_min()`: returns the lowest elevation, in meters, or `null`
+  if no point has an elevation
 * `get_elevation_max()`: returns the highest elevation, in meters
-* `get_elevation_gain()`: returns the cumulative elevation gain, in meters
-* `get_elevation_loss()`: returns the cumulative elevation loss, in meters
+* `get_elevation_gain()`: returns the cumulative elevation gain, in meters,
+  measured from the first point with an elevation on each parsed line
+* `get_elevation_loss()`: returns the cumulative elevation loss, in meters,
+  measured from the first point with an elevation on each parsed line
+
+Points with missing or malformed elevation are ignored by the elevation
+statistics (missing values are inherited from the previous point for the
+data series when possible).
 * `get_speed_max()`: returns the maximum speed in km per hour
-* `get_average_hr()`: returns the average heart rate (if available)
-* `get_average_cadence()`: returns the average cadence (if available)
-* `get_average_temp()`: returns the average of the temperature (if available)
+* `get_average_hr()`: returns the average heart rate (if available; `NaN`
+  after parsing when the track has no heart rate samples)
+* `get_average_cadence()`: returns the average cadence (if available; `NaN`
+  after parsing when the track has no cadence samples)
+* `get_average_temp()`: returns the average of the temperature (if available;
+  `NaN` after parsing when the track has no temperature samples)
 
 If you're not a fan of the metric system, you also have the following methods
 at your disposal:
@@ -210,7 +223,8 @@ at your disposal:
   mile
 * `get_moving_speed_imp()`: returns the average moving speed in miles per hour
 * `get_total_speed_imp()`: returns the average total speed in miles per hour
-* `get_elevation_min_imp()`: returns the lowest elevation, in feet
+* `get_elevation_min_imp()`: returns the lowest elevation, in feet (`0` when
+  no point has an elevation)
 * `get_elevation_max_imp()`: returns the highest elevation, in feet
 * `get_elevation_gain_imp()`: returns the cumulative elevation gain, in feet
 * `get_elevation_loss_imp()`: returns the cumulative elevation loss, in feet

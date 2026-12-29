@@ -161,7 +161,7 @@ export interface GPXOptions extends InteractiveLayerOptions {
 export interface GPXPointMetadata {
   /** Parsed timestamp; absent <time> becomes new Date('1970-01-01T00:00:00') in local time, not null. */
   time: Date;
-  /** Elevation in meters; missing values inherit the preceding point's elevation, or null at the start. */
+  /** Elevation in meters; missing values inherit the preceding finite elevation, or null at the start; malformed values are null. */
   ele: number | null;
   /** Heart rate in beats/minute from extension <hr>; null when absent. */
   hr: number | null;
@@ -299,8 +299,9 @@ export interface GPXEventMap extends FeatureGroupEventMap {
  * Display and analyze GPX XML as a Leaflet 2 FeatureGroup. Named ES module
  * export only (no default export or L.GPX global). Statistics aggregate parsed
  * routes/tracks, not standalone waypoints. Before loading, numeric totals are
- * zero; missing/invalid samples can produce NaN or Infinity. Computations do
- * not sanitize bad measurements or protect against division by zero.
+ * zero. Missing or malformed elevation is ignored by elevation statistics;
+ * other malformed speed or sensor samples can still produce NaN or Infinity.
+ * Computations do not protect against division by zero.
  * Inherited layer/FeatureGroup operations remain available and chainable.
  */
 export declare class GPX extends FeatureGroup<Layer, GPXOptions, GPXEventMap> {
@@ -316,7 +317,7 @@ export declare class GPX extends FeatureGroup<Layer, GPXOptions, GPXEventMap> {
    */
    constructor(gpx?: string, options?: GPXOptions);
 
-  /** Format milliseconds as e.g. 3:07'48" or 59'32.431; hidems defaults to false. Days get a 'Nd ' prefix. */
+  /** Format milliseconds as e.g. 3:07'48" or 59'32.431; hidems defaults to false. Rounds to the nearest millisecond and zero-pads milliseconds to three digits before splitting; negative durations get a leading '-'; days get a 'Nd ' prefix. */
   get_duration_string(duration: number, hidems?: boolean): string;
   /** Format milliseconds as e.g. 3:07:48; hidems defaults to false. ISO-like, not ISO 8601 duration syntax. */
   get_duration_string_iso(duration: number, hidems?: boolean): string;
@@ -340,7 +341,7 @@ export declare class GPX extends FeatureGroup<Layer, GPXOptions, GPXEventMap> {
   get_author(): string | undefined;
   /** Trimmed copyright element text (not the author attribute); undefined when absent or before parsing. */
   get_copyright(): string | undefined;
-  /** Total 3D distance in meters, including elevation difference; initially 0. */
+  /** Total distance in meters; missing or malformed elevation contributes no height difference; initially 0. */
   get_distance(): number;
   /** Total 3D distance in miles; initially 0. */
   get_distance_imp(): number;
@@ -364,25 +365,25 @@ export declare class GPX extends FeatureGroup<Layer, GPXOptions, GPXEventMap> {
   get_total_speed(): number;
   /** Average total speed in miles/hour; can be NaN/Infinity with zero total time. */
   get_total_speed_imp(): number;
-  /** Cumulative elevation gain in meters; initially 0. Missing elevations participate through JS numeric coercion. */
+  /** Cumulative elevation gain in meters; initially 0. The first finite elevation of each parsed line is the base; missing and malformed elevations are ignored. */
   get_elevation_gain(): number;
-  /** Cumulative elevation loss in meters, a nonnegative magnitude for valid samples; initially 0. */
+  /** Cumulative elevation loss in meters, a nonnegative magnitude; initially 0. The first finite elevation of each parsed line is the base. */
   get_elevation_loss(): number;
   /** Cumulative elevation gain in feet; initially 0. */
   get_elevation_gain_imp(): number;
   /** Cumulative elevation loss in feet; initially 0. */
   get_elevation_loss_imp(): number;
-  /** [kilometers, meters or null, tooltip] for every parsed route/track point; missing elevation carries forward. */
+  /** [kilometers, meters or null, tooltip] for every parsed route/track point; missing elevation carries forward, malformed values are null. */
   get_elevation_data(): GPXDataPoint<number | null>[];
   /** [miles, feet or null, tooltip] for every parsed route/track point; null remains null in this series. */
   get_elevation_data_imp(): GPXDataPoint<number | null>[];
   /** Maximum elevation in meters; starts at 0, so all-negative samples still return 0. */
   get_elevation_max(): number;
-  /** Minimum elevation in meters; starts at Infinity, and null samples may lower it to null at runtime. */
+  /** Minimum elevation in meters; starts at Infinity, and becomes null after parsing when no point has a finite elevation. */
   get_elevation_min(): number | null;
   /** Maximum elevation in feet; starts at 0, so all-negative samples still return 0. */
   get_elevation_max_imp(): number;
-  /** Minimum elevation in feet; initially Infinity. A null metric minimum is numerically converted to 0. */
+  /** Minimum elevation in feet; initially Infinity, and 0 for a parsed null minimum (JS numeric conversion). */
   get_elevation_min_imp(): number;
   /** [kilometers, kilometers/hour, tooltip] for every parsed route/track point; absent speed is computed. */
   get_speed_data(): GPXDataPoint[];
