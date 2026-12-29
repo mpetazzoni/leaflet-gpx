@@ -26,10 +26,10 @@ your own GPX file or URL.
 ## Compatibility
 
 `leaflet-gpx` 2.x supports Leaflet 1.x and registers `L.GPX`. The latest
-npm release is 2.2.0; install this branch for the unreleased fixes:
+2.x release is 2.3.0, published under npm's `latest` tag:
 
 ```bash
-npm install leaflet@1.9.4 'github:mpetazzoni/leaflet-gpx#leaflet-gpx-2.x'
+npm install leaflet@1.9.4 leaflet-gpx
 ```
 
 For Leaflet 2.x, see the
