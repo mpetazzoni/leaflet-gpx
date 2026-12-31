@@ -464,3 +464,19 @@ test('tracks without usable elevation report a null minimum and no gain or loss'
     assert.ok(Number.isFinite(layer.get_distance()));
   }
 });
+
+test('maximum elevation is negative when the whole track is below sea level', async () => {
+  const segment = elevations => '<trkseg>' + elevations.map((ele, i) =>
+    `<trkpt lat="31.${500 + i}" lon="35.5"><ele>${ele}</ele></trkpt>`).join('') + '</trkseg>';
+  for (const [elevations, max] of [
+    [[[-430, -410, -420]], -410],
+    [[[-430, -420], [-415, -425]], -415],
+    [[[-10, 5, -3]], 5],
+    [[[-10, 0, -3]], 0],
+  ]) {
+    const result = observe('<gpx><trk>' + elevations.map(segment).join('') + '</trk></gpx>');
+    await terminal(result, 'loaded');
+    assert.equal(result.layer.get_elevation_max(), max);
+    assert.equal(result.layer.get_elevation_max_imp(), result.layer.to_ft(max));
+  }
+});

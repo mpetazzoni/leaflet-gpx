@@ -747,7 +747,8 @@ export class GPX extends FeatureGroup {
       }
 
       if (Number.isFinite(ll.meta.ele)) {
-        if (ll.meta.ele > this._info.elevation.max) {
+        // min is still Infinity at the first finite elevation, which may be negative.
+        if (this._info.elevation.min === Infinity || ll.meta.ele > this._info.elevation.max) {
           this._info.elevation.max = ll.meta.ele;
         }
         if (ll.meta.ele < this._info.elevation.min) {
