@@ -377,11 +377,11 @@ export declare class GPX extends FeatureGroup<Layer, GPXOptions, GPXEventMap> {
   get_elevation_data(): GPXDataPoint<number | null>[];
   /** [miles, feet or null, tooltip] for every parsed route/track point; null remains null in this series. */
   get_elevation_data_imp(): GPXDataPoint<number | null>[];
-  /** Maximum elevation in meters; starts at 0, so all-negative samples still return 0. */
+  /** Maximum elevation in meters; initially 0, and stays 0 when no point has a finite elevation. */
   get_elevation_max(): number;
   /** Minimum elevation in meters; starts at Infinity, and becomes null after parsing when no point has a finite elevation. */
   get_elevation_min(): number | null;
-  /** Maximum elevation in feet; starts at 0, so all-negative samples still return 0. */
+  /** Maximum elevation in feet; initially 0, and stays 0 when no point has a finite elevation. */
   get_elevation_max_imp(): number;
   /** Minimum elevation in feet; initially Infinity, and 0 for a parsed null minimum (JS numeric conversion). */
   get_elevation_min_imp(): number;
